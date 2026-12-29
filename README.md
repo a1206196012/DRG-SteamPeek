@@ -15,7 +15,7 @@
 
 ## 📸 效果预览
 
-（在此处放游戏内截图：ModHub 左侧 `1 照妖镜`，三列表格显示玩家信息）
+> ModHub 左侧菜单点击「1 照妖镜」，页面内并排显示三列：房间内昵称 / Steam 名 / SteamID，本地玩家自动带「（你）」。改过房间昵称的玩家，前两列名字会直接对不上。
 
 ## ⚙️ 前置要求（重要！装之前先看）
 
@@ -25,6 +25,11 @@
    - 本 MOD 的界面逻辑使用 JavaScript 运行，由 **UE4SSL.JavaScript** 提供环境（不是普通的 UE4SS Lua）。
    - 最省事的办法：打开 **MintCat → 设置 / 框架（Framework）**，启用 **UE4SS（Lite）** 与 **JavaScript 运行时**（MintCat 会自动帮你装好所需文件）。
    - 检查方法：看你的游戏目录 `FSD\Binaries\Win64\ue4ss\mods\` 下有没有 `UE4SSL.JavaScript` 文件夹，有即代表环境已就绪。
+
+## 📦 下载地址（二选一，下载 `DRG-SteamPeek_v1.0.1.zip`）
+
+- **蓝奏云网盘（国内推荐，免登录直下）**：https://wwbuc.lanzoue.com/ibYYR4l6z6oh
+- **GitHub Releases**：https://github.com/a1206196012/DRG-SteamPeek/releases/tag/v1.0.1
 
 ## 📥 安装方法
 
@@ -70,6 +75,11 @@ A：正常。本机 Steam 名直接读你电脑上的 Steam 接口所以秒出�
 pak/SteamPeekNameList_P.pak   # ModHub 入口壳 + 原生 InitSpacerig / InitCave 入口（含页面蓝图）
 js/main.js                    # 界面文字覆盖、UMG 三列表构建、SteamID 读取与 Steam 名查询缓存逻辑
 ```
+
+## 💡 灵感来源与制作说明
+
+- **灵感来源**：做它的当天跟路人打高难，刷虫潮时全队都在用快捷发言，打完了有个队友突然问「怎么房间里五个名字」，把大家整懵了——有人中途改了名字，快捷发言把新旧昵称全留在公屏上，4 个人的房间看着像 5 个人。因为好奇队友的 Steam 原名，就做了这个小页签。
+- **制作方式**：本 MOD 由作者提出需求、实机测试并反馈问题，代码由 AI 辅助编写与多轮修复迭代完成。
 
 ## 🙏 致谢与声明
 
