@@ -32,18 +32,18 @@
    - 最省事的办法：打开 **MintCat → 设置 / 框架（Framework）**，启用 **UE4SS（Lite）** 与 **JavaScript 运行时**（MintCat 会自动帮你装好所需文件）。
    - 检查方法：看你的游戏目录 `FSD\Binaries\Win64\ue4ss\mods\` 下有没有 `UE4SSL.JavaScript` 文件夹，有即代表环境已就绪。
 
-## 📦 下载地址（二选一，下载 `DRG-SteamPeek_v1.0.1.zip`）
+## 📦 下载地址（推荐 GitHub Releases 下载 v1.0.2 最新版）
 
-- **蓝奏云网盘（国内推荐，免登录直下）**：https://wwbuc.lanzoue.com/ibYYR4l6z6oh
-- **GitHub Releases**：https://github.com/a1206196012/DRG-SteamPeek/releases/tag/v1.0.1
+- **蓝奏云网盘（国内备用，免登录直下，当前为 v1.0.1 稳定版，可正常使用）**：https://wwbuc.lanzoue.com/ibYYR4l6z6oh
+- **GitHub Releases**：https://github.com/a1206196012/DRG-SteamPeek/releases/tag/v1.0.2
 
 ## 📥 安装方法
 
 ### 方法一：MintCat 一键导入压缩包（推荐）
 
-1. 到本仓库右侧 **Releases** 下载最新版 `DRG-SteamPeek_v1.0.1.zip`（**下载后不要解压**）。
+1. 到本仓库右侧 **Releases** 下载最新版 `DRG-SteamPeek_v1.0.2.zip`（**下载后不要解压**）。
 2. 关闭游戏，打开 **MintCat**，在「框架 / Framework」设置中确认已启用 **UE4SS** 和 **JavaScript 运行时**。
-3. 在 MintCat 的 MOD 列表点 **添加 MOD → 本地 / Local**，直接把 `DRG-SteamPeek_v1.0.1.zip` 选中导入（MintCat 会自动处理里面的 `pak/` 和 `js/`）。
+3. 在 MintCat 的 MOD 列表点 **添加 MOD → 本地 / Local**，直接把 `DRG-SteamPeek_v1.0.2.zip` 选中导入（MintCat 会自动处理里面的 `pak/` 和 `js/`）。
 4. 勾选启用它（确保它和 `Mod Hub` 处于同一个启用的配置档 / Profile 中），点击 **保存更改 / 应用更改**。
 5. 建议从 **MintCat 启动游戏**（首次开启 UE4SS 框架时尤其如此）。进入游戏按 `H` → 左侧点击 **`1 照妖镜`**。
 
@@ -51,7 +51,7 @@
 
 如果上面的导入方式在你的 MintCat 版本上表现不一致，用这个方法最稳：
 
-1. 解压 `DRG-SteamPeek_v1.0.1.zip`，里面有 `pak` 和 `js` 两个文件夹。
+1. 解压 `DRG-SteamPeek_v1.0.2.zip`，里面有 `pak` 和 `js` 两个文件夹。
 2. **安装 pak**：把 `pak/SteamPeekNameList_P.pak` 放到电脑上一个固定位置（例如 `相关\AI MOD\`），在 MintCat 里添加这个 `.pak` 本地文件、启用，点 **保存更改**。
 3. **安装 JS**：打开游戏目录下的 `FSD\Binaries\Win64\ue4ss\mods\`，在里面新建一个文件夹名为 `SteamPeek`，把 zip 里解压出的 **`js` 文件夹整个放进 `SteamPeek` 里**。最终路径必须正好是：
    `...\FSD\Binaries\Win64\ue4ss\mods\SteamPeek\js\main.js`
@@ -94,4 +94,4 @@ js/main.js                    # 界面文字覆盖、UMG 三列表构建、Steam
 - ModHub 框架版权归其原作者所有；MOD 管理工具感谢 **MintCat**（https://github.com/iris-cat-dev/mintcat）与 **UE4SSL / UE4SSL.JavaScript** 提供运行环境。
 - 仅在你自己的客户端显示信息，请勿将查到的玩家信息用于网络暴力、挂人引战或骚扰他人。Rock and Stone! 🍺
 
-> 当前版本：**v1.0.1**（修复跨地图切换后缓存旧 ModHub 窗口导致定时器熔断失效的问题；页面检测改用原生容器读取，更稳定）。
+> 当前版本：**v1.0.2**（优化跨地图/加载时的窗口探测：先做纯属性预筛过滤残留窗口，限制单轮探测次数并加异常冷却保护，消除跨图瞬间的连续报错与轻微卡顿；界面与功能与 v1.0.1 一致）。

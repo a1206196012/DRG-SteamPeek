@@ -10,7 +10,7 @@
 //  - Keep: at most one expensive search per tick, local Steam name via GetPlayerSteamName, disk cache steam_names.json,
 //    fail backoff + global net cooldown (anti circuit-breaker), auto deferred spawn of SteamPeekNameList_C when missing (max 2 tries).
 
-print("[SteamPeek] script v1.0.1 (anti-crossmap-SEH) loaded");
+print("[SteamPeek] script v1.0.2 (mw-probe-cap2-cooldown15s) loaded");
 
 function spLog(s) { try { print("[SteamPeek] " + s); } catch (e) {} }
 function spValid(o) {
@@ -206,22 +206,68 @@ function spDisplaySteamName(p) {
 
 // ---------- active ModHub widget (spMw) detection ----------
 var spMw = null, spLastFindMwAt = 0;
-function spMwIsActive(mw) {
+var spMwCooldownUntil = 0, spMwScanCursor = 0, spMwViewportCacheAt = 0, spMwLastInVp = false;
+// Pure property prefilter (memory read only, NO ProcessEvent -> never throws SEH on half-destroyed widgets):
+// keep candidates only when ModBP alive and Visibility is not Hidden(2)/Collapsed(1).
+function spMwPrefilter(mw) {
   if (!spValid(mw)) return false;
   try { if (!spValid(GetProperty(mw, "ModBP"))) return false; } catch (e) { return false; }
-  try { if (CallFunction(mw, "IsInViewport") !== true) return false; } catch (e) { return false; }
+  try {
+    var vis = GetProperty(mw, "Visibility");
+    if (vis === 2 || vis === 1 || vis === "Hidden" || vis === "Collapsed" || vis === 1) return false;
+  } catch (e) {}
   return true;
 }
-function spFindActiveMw() {
-  var all = null;
-  try { all = FindAllOf("ModHub_C"); } catch (e) {}
-  if (!all || all.length === undefined) return null;
-  var i;
-  // ONLY accept a window that is actually in the current viewport (cross-map stale widgets have IsValid=true but IsInViewport=false)
-  for (i = 0; i < all.length; i++) {
-    if (spMwIsActive(all[i])) return all[i];
+function spMwIsActive(mw, checkVp) {
+  if (!spMwPrefilter(mw)) return false;
+  if (checkVp === false) return true;
+  var now = Date.now();
+  if (mw === spMw && (now - spMwViewportCacheAt) < 3000) return spMwLastInVp;
+  if (now < spMwCooldownUntil) return false;
+  try {
+    var rv = CallFunction(mw, "IsInViewport");
+    if (typeof rv !== "boolean") { spMwCooldownUntil = now + 15000; return false; }
+    var ok = (rv === true);
+    if (mw === spMw) { spMwViewportCacheAt = now; spMwLastInVp = ok; }
+    return ok;
+  } catch (e) {
+    spMwCooldownUntil = Date.now() + 15000;
+    return false;
   }
-  for (i = 0; i < all.length; i++) { if (spMwIsActive(all[i])) return all[i]; }
+}
+function spFindActiveMw() {
+  var now = Date.now();
+  if (now < spMwCooldownUntil) return null;
+  var all = null;
+  try { all = FindAllOf("ModHub_C"); } catch (e) { return null; }
+  if (!all || all.length === undefined || all.length === 0) return null;
+  var cands = [];
+  for (var i = 0; i < all.length; i++) { if (spMwPrefilter(all[i])) cands.push(all[i]); }
+  if (cands.length === 0) return null;
+  // Cursor round-robin: at most 2 IsInViewport ProcessEvent probes per round (never >2 SEH in one round, far below breaker threshold 5).
+  // On any thrown exception -> abort round immediately and cool down 15s.
+  var tries = 0, idx = (spMwScanCursor % cands.length);
+  while (tries < 2 && tries < cands.length) {
+    var cand = cands[idx];
+    tries++;
+    var vpOk = false;
+    try { var rv = CallFunction(cand, "IsInViewport");
+      if (typeof rv !== "boolean") { spMwCooldownUntil = Date.now() + 15000; spMwScanCursor = idx + 1; return null; }
+      vpOk = (rv === true);
+    } catch (e) {
+      spMwCooldownUntil = Date.now() + 15000;
+      spMwScanCursor = idx + 1;
+      spLog("candidate IsInViewport threw, cool down 15s");
+      return null;
+    }
+    if (vpOk) {
+      spMwScanCursor = 0;
+      spMwViewportCacheAt = now; spMwLastInVp = true;
+      return cand;
+    }
+    idx = (idx + 1) % cands.length;
+    spMwScanCursor = idx;
+  }
   return null;
 }
 
@@ -351,7 +397,7 @@ function spGetCurrentGameState() {
     if (!spValid(spGps)) spGps = StaticFindObject("/Script/Engine.Default__GameplayStatics");
     if (!spValid(spGps)) return null;
     var ctx = null;
-    if (spMwIsActive(spMw)) ctx = GetProperty(spMw, "ModBP");
+    if (spMwIsActive(spMw, false)) ctx = GetProperty(spMw, "ModBP");
     if (!spValid(ctx) && spValid(spModActor)) ctx = spModActor;
     if (!spValid(ctx)) return null;
     var gs = CallFunction(spGps, "GetGameState", ctx);
@@ -410,7 +456,7 @@ function spRefreshUI(force) {
 // NEVER call blueprint GetDisplayedPage() (crashes inside ProcessEvent on cross-map stale internals -> Timer circuit breaker).
 // Only use native UMG PageContainer GetChildrenCount / GetChildAt(0).
 function spGetCurrentPageFromMw(mw) {
-  if (!spMwIsActive(mw)) return null;
+  if (!spMwIsActive(mw, false)) return null;
   try {
     var pc = GetProperty(mw, "PageContainer");
     if (spValid(pc)) {
@@ -432,7 +478,11 @@ function spDoSpawn(ctxActor) { spSpawnDisabled = true; spLog("spawn disabled in 
 // ---------- round-robin maintenance jobs (each <= 1 expensive find) ----------
 var spLastBuildTryAt = 0;
 function spJobActiveMw(now) {
-  if (spMwIsActive(spMw)) return;
+  if (now < spMwCooldownUntil) return;
+  if (spMwIsActive(spMw, false)) {
+    if (now - spMwViewportCacheAt > 3000) { spMwIsActive(spMw, true); }
+    return;
+  }
   if (now - spLastFindMwAt < 600) return;
   spLastFindMwAt = now;
   var found = spFindActiveMw();
@@ -445,7 +495,7 @@ function spJobActiveMw(now) {
   }
 }
 function spJobPage(now) {
-  if (!spMwIsActive(spMw)) { spBuilt = false; return; }
+  if (!spMwIsActive(spMw, false)) { spBuilt = false; return; }
   var cur = spGetCurrentPageFromMw(spMw);
   if (!spValid(cur)) return; // our page is not currently displayed -> do nothing (never touch other pages)
   var addr = spAddr(cur);
@@ -458,7 +508,7 @@ function spJobPage(now) {
     if (spBuild(spPage, spMw)) {
       spPageAddr = addr;
       spBuilt = true;
-      spLog("page UI built (v1.0.1) on active page at " + addr);
+      spLog("page UI built (v1.0.2) on active page at " + addr);
       spRefreshUI(true);
     } else {
       spLog("page UI build failed (v8.1) at " + addr);
@@ -485,7 +535,7 @@ function spTickInner() {
   spBeat++;
 
   // light work on cached active objects (0ms, zero FindFirstOf/FindAllOf here)
-  if (spMwIsActive(spMw)) {
+  if (spMwIsActive(spMw, false)) {
     spFixTitles(spMw);
     spJobPage(now); // page build/refresh uses pure 0ms UMG calls, self-throttled
   }
@@ -506,4 +556,4 @@ setInterval(function () {
   try { spBudget(300, spTickInner); }
   catch (e) { spTickLoggedErr++; if (spTickLoggedErr <= 5) spLog("tick interrupted/err #" + spTickLoggedErr + ": " + String(e)); }
 }, 300);
-spLog("v1.0.1 scheduled (interval 300ms, NO spawn, native PageContainer only)");
+spLog("v1.0.2 scheduled (mw cap2/cooldown15s, pure-prop prefilter)");
