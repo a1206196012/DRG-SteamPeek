@@ -7,7 +7,8 @@
 
 ## ✨ 功能特点
 
-- **纯净三列界面（v1.1.0 重制）**：页面已去除克隆模板的默认控件，按 `H` 进入直接就是对照表，不闪旧模板界面；三列固定宽度对齐、本地玩家高亮置顶。
+- **纯净三列界面 + 长名自动缩放（v1.1.3）**：按 `H` 直接进入纯净三列对照表，不闪旧模板界面；**名字/昵称超长自动缩小字号完整显示**，不截断、不挤占相邻列、不挡 SteamID；本地玩家暖金高亮置顶。
+- **一键跳转个人资料（v1.1.3 新功能）**：`SteamID` 列为淡蓝色链接，左键点击即可在 **Steam 游戏内覆盖层（Shift+Tab）内置浏览器**新开标签页打开该玩家的 Steam 个人资料页（需 Steam 游戏内叠加界面开启，默认开启）。
 - **三列对照**：房间内昵称（实时读游戏）/ Steam 名（本地 Steam API + Steam 个人资料页兜底）/ SteamID（17 位完整数字），本地玩家自动标注 `（你）`。
 - **全场景可用**：个人空间站、野房空间站、任务洞穴内（含打完任务跨图回野房空间站）按 `H` 打开 ModHub 都能正常跟踪（左列表 `1 照妖镜`）。
 - **多人房间适配**：表格最多支持同时显示 12 名玩家。
@@ -16,11 +17,15 @@
 
 ## 📸 效果预览
 
-**① 改名对照效果**：蓝框是游戏内昵称（随时能改），橙框是 Steam 名（照出真身）。图中路人昵称/ID 已打码，灰色条长短对应名字长短——第 2、4 行两边长短不一（改过名），第 3 行两边等长（未改名）。
+**① 新版 v1.1.3 界面（长名自适应 + 点击蓝色 SteamID 查资料）**：点击淡蓝色 SteamID 即可在游戏内 Steam 内置浏览器打开个人资料标签页，无需切出桌面。
+
+![照妖镜 v1.1.3 新版效果](screenshots/effect_v113.png)
+
+**② 改名对照效果**：蓝框是游戏内昵称（随时能改），橙框是 Steam 名（照出真身）。图中路人昵称/ID 已打码，灰色条长短对应名字长短——第 2、4 行两边长短不一（改过名），第 3 行两边等长（未改名）。
 
 ![效果展示：游戏昵称能改，Steam 名改不了](screenshots/effect.png)
 
-**② 入口位置**：游戏内按 `H` 打开 ModHub，左侧列表点击 **`1 照妖镜`** 即可进入。
+**③ 入口位置**：游戏内按 `H` 打开 ModHub，左侧列表点击 **`1 照妖镜`** 即可进入。
 
 ![入口指引](screenshots/entry.png)
 
@@ -35,15 +40,15 @@
 
 ## 📦 下载地址（GitHub Releases）
 
-- **GitHub Releases（最新版 v1.1.0，始终指向最新发布）**：https://github.com/a1206196012/DRG-SteamPeek/releases/latest
+- **GitHub Releases（最新版 v1.1.3，始终指向最新发布）**：https://github.com/a1206196012/DRG-SteamPeek/releases/latest
 
 ## 📥 安装方法
 
 ### 方法一：MintCat 一键导入压缩包（推荐）
 
-1. 到本仓库右侧 **Releases** 下载最新版 `DRG-SteamPeek_v1.1.0.zip`（**下载后不要解压**）。
+1. 到本仓库右侧 **Releases** 下载最新版 `DRG-SteamPeek_v1.1.3.zip`（**下载后不要解压**）。
 2. 关闭游戏，打开 **MintCat**，在「框架 / Framework」设置中确认已启用 **UE4SS** 和 **JavaScript 运行时**。
-3. 在 MintCat 的 MOD 列表点 **添加 MOD → 本地 / Local**，直接把 `DRG-SteamPeek_v1.1.0.zip` 选中导入（MintCat 会自动处理里面的 `pak/` 和 `js/`）。
+3. 在 MintCat 的 MOD 列表点 **添加 MOD → 本地 / Local**，直接把 `DRG-SteamPeek_v1.1.3.zip` 选中导入（MintCat 会自动处理里面的 `pak/` 和 `js/`）。
 4. 勾选启用它（确保它和 `Mod Hub` 处于同一个启用的配置档 / Profile 中），点击 **保存更改 / 应用更改**。
 5. 建议从 **MintCat 启动游戏**（首次开启 UE4SS 框架时尤其如此）。进入游戏按 `H` → 左侧点击 **`1 照妖镜`**。
 
@@ -51,7 +56,7 @@
 
 如果上面的导入方式在你的 MintCat 版本上表现不一致，用这个方法最稳：
 
-1. 解压 `DRG-SteamPeek_v1.1.0.zip`，里面有 `pak` 和 `js` 两个文件夹。
+1. 解压 `DRG-SteamPeek_v1.1.3.zip`，里面有 `pak` 和 `js` 两个文件夹。
 2. **安装 pak**：把 `pak/SteamPeekNameList_P.pak` 放到电脑上一个固定位置（例如 `相关\AI MOD\`），在 MintCat 里添加这个 `.pak` 本地文件、启用，点 **保存更改**。
 3. **安装 JS**：打开游戏目录下的 `FSD\Binaries\Win64\ue4ss\mods\`，在里面新建一个文件夹名为 `SteamPeek`，把 zip 里解压出的 **`js` 文件夹整个放进 `SteamPeek` 里**。最终路径必须正好是：
    `...\FSD\Binaries\Win64\ue4ss\mods\SteamPeek\js\main.js`
