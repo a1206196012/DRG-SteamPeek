@@ -10,7 +10,7 @@
 //  - Keep: at most one expensive search per tick, local Steam name via GetPlayerSteamName, disk cache steam_names.json,
 //    fail backoff + global net cooldown (anti circuit-breaker), auto deferred spawn of SteamPeekNameList_C when missing (max 2 tries).
 
-print("[SteamPeek] script v1.0.2 (mw-probe-cap2-cooldown15s) loaded");
+print("[SteamPeek] script v1.1.0 (blueprint-clean + instant-grid UI) loaded");
 
 function spLog(s) { try { print("[SteamPeek] " + s); } catch (e) {} }
 function spValid(o) {
@@ -35,15 +35,6 @@ function spIsOurPageObj(o) {
 
 // ---------- UClass cache for UMG ----------
 var spClsTB = null, spClsVB = null, spClsHB = null;
-function spEnsureWidgetClasses() {
-  if (spClsTB && spClsVB && spClsHB) return true;
-  try {
-    if (!spClsTB) spClsTB = StaticFindObject("/Script/UMG.TextBlock");
-    if (!spClsVB) spClsVB = StaticFindObject("/Script/UMG.VerticalBox");
-    if (!spClsHB) spClsHB = StaticFindObject("/Script/UMG.HorizontalBox");
-  } catch (e) {}
-  return !!(spClsTB && spClsVB && spClsHB);
-}
 
 // ---------- memory: SteamID ----------
 function spU64(addr) {
@@ -284,36 +275,31 @@ function spFixTitles(mw) {
         var it = items[i];
         if (!spValid(it)) continue;
         var cn = spItemCurrentName(it);
-        var tb = GetProperty(it, "ButtonText");
-        if (!spValid(tb)) continue;
-        if (cn) {
-          if (cn.indexOf("Steam Info") >= 0 || cn.indexOf("玩家 Steam") >= 0 || cn.indexOf("照妖镜") >= 0) {
-            if (cn !== "1 照妖镜") { try { SetProperty(it, "CurrentName", "1 照妖镜"); } catch (e) {} }
-            if (spTextOf(tb) !== "1 照妖镜") spSet(tb, "1 照妖镜");
-          }
-        } else {
-          var t0 = spTextOf(tb);
-          if (t0 === "1 Steam Info" || t0 === "1 照妖镜") {
-            try { SetProperty(it, "CurrentName", "1 照妖镜"); } catch (e) {}
-            spSet(tb, "1 照妖镜");
-          }
+        if (cn && (cn.indexOf("Steam Info") >= 0 || cn.indexOf("玩家 Steam") >= 0 || cn.indexOf("照妖镜") >= 0)) {
+          if (cn !== "1 照妖镜") { try { SetProperty(it, "CurrentName", "1 照妖镜"); } catch (e) {} }
+          var tb = GetProperty(it, "ButtonText");
+          if (spValid(tb) && spTextOf(tb) !== "1 照妖镜") spSet(tb, "1 照妖镜");
         }
-      }
-    }
-    var tabs = GetProperty(mw, "PageTabWidgets");
-    if (tabs && tabs.length !== undefined) {
-      for (var j = 0; j < tabs.length; j++) {
-        var tb3 = GetProperty(tabs[j], "ButtonText");
-        if (!spValid(tb3)) continue;
-        var txt3 = spTextOf(tb3);
-        if (txt3 === "Steam Info" || txt3 === "玩家 Steam 信息" || txt3 === "照妖镜") spSet(tb3, "照妖镜");
       }
     }
   } catch (e) {}
 }
 
-// ---------- UI build ----------
-var spPage = null, spPageAddr = null, spBuilt = false, spUI = null, spFont = null;
+
+// ---------- v1.1.0 UI engine (fixed-width columns, prebuilt instant mount, local highlight, nickname fallback) ----------
+var spClsSizeBox = null, spClsBorder = null;
+function spEnsureWidgetClassesV110() {
+  try {
+    if (!spClsTB) spClsTB = StaticFindObject("/Script/UMG.TextBlock");
+    if (!spClsVB) spClsVB = StaticFindObject("/Script/UMG.VerticalBox");
+    if (!spClsHB) spClsHB = StaticFindObject("/Script/UMG.HorizontalBox");
+    if (!spClsSizeBox) spClsSizeBox = StaticFindObject("/Script/UMG.SizeBox");
+    if (!spClsBorder) spClsBorder = StaticFindObject("/Script/UMG.Border");
+  } catch (e) {}
+  return !!(spClsTB && spClsVB && spClsHB && spClsSizeBox && spClsBorder);
+}
+
+var spFont = null;
 function spEnsureFont(mw) {
   if (spFont) return spFont;
   try {
@@ -323,75 +309,233 @@ function spEnsureFont(mw) {
   } catch (e) {}
   return spFont;
 }
-function spNewWidget(cls, outer) {
+function spNewRaw(cls, outer) {
   if (!spValid(cls)) return null;
   try { var o = NewUObject(cls, outer); if (o && o.AddToRoot) o.AddToRoot(); return spValid(o) ? o : null; } catch (e) { return null; }
 }
-function spStyle(tb, size) {
+function spApplyFont(tb, size) {
   if (spFont) { try { var f = spFont; f.Size = size; CallFunction(tb, "SetFont", f); } catch (e) {} }
 }
-function spMakeTB(parent, text, size) {
-  var tb = spNewWidget(spClsTB, spPage);
-  if (!tb) return null;
-  try { CallFunction(parent, "AddChildToVerticalBox", tb); } catch (e) {}
-  if (text !== null) spSet(tb, text);
-  spStyle(tb, size);
-  return tb;
-}
-function spMakeRow(vb) {
-  var hb = spNewWidget(spClsHB, spPage);
-  if (!hb) return null;
-  try { CallFunction(vb, "AddChildToVerticalBox", hb); } catch (e) {}
-  var cells = [];
-  for (var i = 0; i < 3; i++) {
-    var tb = spNewWidget(spClsTB, spPage);
-    if (!tb) continue;
-    try { CallFunction(hb, "AddChildToHorizontalBox", tb); } catch (e) {}
-    spStyle(tb, 22);
-    try { CallFunction(tb, "SetMinDesiredWidth", i === 0 ? 240 : 280); } catch (e) {}
-    cells.push(tb);
-  }
-  try { CallFunction(hb, "SetVisibility", 1); } catch (e) {}
-  return { hb: hb, cells: cells, hidden: true, last: ["", "", ""] };
-}
-function spBuild(sp, mw) {
-  if (!spEnsureWidgetClasses()) return false;
-  spEnsureFont(mw);
-  var wt = GetProperty(sp, "WidgetTree");
-  var root = GetProperty(wt, "RootWidget");
-  if (!spValid(root)) return false;
-  var cnt = CallFunction(root, "GetChildrenCount");
-  if (typeof cnt === "number") {
-    for (var i = 0; i < cnt; i++) {
-      var ch = CallFunction(root, "GetChildAt", i);
-      if (spValid(ch)) { try { CallFunction(ch, "SetVisibility", 1); } catch (e) {} }
-    }
-  }
-  var vb = spNewWidget(spClsVB, sp);
-  if (!vb) return false;
-  var slot = CallFunction(root, "AddChildToCanvas", vb);
-  try { CallFunction(slot, "SetAnchors", { Minimum: { X: 0, Y: 0 }, Maximum: { X: 1, Y: 1 } }); } catch (e) {}
-  try { CallFunction(slot, "SetOffsets", { Left: 36, Top: 20, Right: 36, Bottom: 20 }); } catch (e) {}
-  var title = spMakeTB(vb, "照妖镜", 32);
-  var header = spMakeRow(vb);
-  if (header) {
-    spSet(header.cells[0], "房间内昵称");
-    spSet(header.cells[1], "Steam 名");
-    spSet(header.cells[2], "SteamID");
-    try { CallFunction(header.hb, "SetVisibility", 0); } catch (e) {}
-    header.hidden = false;
-    header.last = ["房间内昵称", "Steam 名", "SteamID"];
-  }
-  var rows = [];
-  for (var r = 0; r < 12; r++) { var row = spMakeRow(vb); if (row) rows.push(row); }
-  var empty = spMakeTB(vb, "等待玩家数据…", 20);
-  spUI = { vb: vb, title: title, header: header, rows: rows, empty: empty, last: 0 };
-  return true;
+function spSetCol(border, r, g, b, a) {
+  if (!spValid(border)) return;
+  try { CallFunction(border, "SetBrushColor", { R: r, G: g, B: b, A: a }); } catch (e) {}
 }
 
-var spGps = null;
-// Always query CURRENT world's GameState via GameplayStatics.GetGameState (never cache FSDGameState across maps;
-// loading sublevels leave stale GameState objects with IsValid()==true and empty PlayerArray).
+var SP_COL_W = [300, 320, 290]; // 三列固定宽度（Slate 单位）
+var SP_ROW_H_PAD = 5;           // 行上下间距
+
+// 在指定行容器内建 3 个固定宽 SizeBox + TextBlock
+function spMakeFixedCells(hb, parentOuter, fontSize, outOwned, isHeader) {
+  var cells = [];
+  var titles = isHeader ? ["房间内昵称", "Steam 名", "SteamID"] : ["", "", ""];
+  for (var i = 0; i < 3; i++) {
+    var sb = spNewRaw(spClsSizeBox, parentOuter);
+    var tb = spNewRaw(spClsTB, parentOuter);
+    if (!sb || !tb) continue;
+    outOwned.push(sb); outOwned.push(tb);
+    try { CallFunction(sb, "SetWidthOverride", SP_COL_W[i]); } catch (e) {}
+    try { CallFunction(sb, "SetMinDesiredWidth", SP_COL_W[i]); } catch (e) {}
+    try { CallFunction(hb, "AddChildToHorizontalBox", sb); } catch (e) {}
+    try { CallFunction(sb, "AddChildToHorizontalBox", tb); } catch (e) {}
+    // 兼容 SizeBox 不支持 AddChildToHorizontalBox 的情况（不同 UPanelWidget 内容添加接口差异兜底）
+    try {
+      var hasTb = false;
+      var cc = CallFunction(sb, "GetChildrenCount");
+      if (typeof cc === "number" && cc > 0) hasTb = true;
+      if (!hasTb) CallFunction(sb, "AddChild", tb);
+    } catch (e) {}
+    spApplyFont(tb, fontSize);
+    if (titles[i]) spSet(tb, titles[i]);
+    cells.push(tb);
+  }
+  return cells;
+}
+
+// 通过 CanvasPanel 根把任何 widget 加到 VerticalBox（提供内容添加兼容兜底）
+function spAddToVB(vb, w) {
+  if (!spValid(vb) || !spValid(w)) return null;
+  try { var s = CallFunction(vb, "AddChildToVerticalBox", w); if (s) return s; } catch (e) {}
+  try { return CallFunction(vb, "AddChild", w); } catch (e) {}
+  return null;
+}
+
+// 在每个 SteamPage_C 根画布上只建一次表格，存按地址索引的缓存
+var spUiByAddr = {};
+function spIsBuiltOn(sp) {
+  if (!spValid(sp)) return null;
+  var a = spAddr(sp);
+  if (!a) return null;
+  var ui = spUiByAddr[a];
+  if (!ui) return null;
+  if (!spValid(ui.rootVB)) return null;
+  return ui;
+}
+
+function spBuildOnPage(sp, mw) {
+  if (!spEnsureWidgetClassesV110()) return null;
+  var exist = spIsBuiltOn(sp);
+  if (exist) return exist;
+  spEnsureFont(mw);
+  var wt = GetProperty(sp, "WidgetTree");
+  var root = wt ? GetProperty(wt, "RootWidget") : null;
+  if (!spValid(root)) return null;
+
+  // 安全兜底：把根画布原有的蓝图子控件（如残留啤酒控件）收起（只 SetVisibility，绝不清容器、绝不碰 PageContainer）
+  try {
+    var cnt = CallFunction(root, "GetChildrenCount");
+    if (typeof cnt === "number") {
+      for (var i = 0; i < cnt; i++) {
+        var ch = CallFunction(root, "GetChildAt", i);
+        if (spValid(ch)) { try { CallFunction(ch, "SetVisibility", 1); } catch (e) {} }
+      }
+    }
+  } catch (e) {}
+
+  var owned = [];
+  var vb = spNewRaw(spClsVB, sp);
+  if (!vb) return null;
+  owned.push(vb);
+  try {
+    var slot = CallFunction(root, "AddChildToCanvas", vb);
+    if (slot) {
+      CallFunction(slot, "SetAnchors", { Minimum: { X: 0, Y: 0 }, Maximum: { X: 1, Y: 1 } });
+      CallFunction(slot, "SetOffsets", { Left: 32, Top: 20, Right: 32, Bottom: 20 });
+    }
+  } catch (e) {}
+
+  // 标题行（左标题 + 右侧小提示）
+  var titleHB = spNewRaw(spClsHB, sp); owned.push(titleHB);
+  var ts = spAddToVB(vb, titleHB);
+  try { if (ts) CallFunction(ts, "SetPadding", { Left: 0, Top: 0, Right: 0, Bottom: 10 }); } catch (e) {}
+  var titleTB = spNewRaw(spClsTB, sp); owned.push(titleTB);
+  try { CallFunction(titleHB, "AddChildToHorizontalBox", titleTB); } catch (e) {}
+  spSet(titleTB, "照妖镜"); spApplyFont(titleTB, 34);
+  var tipTB = spNewRaw(spClsTB, sp); owned.push(tipTB);
+  try { CallFunction(titleHB, "AddChildToHorizontalBox", tipTB); } catch (e) {}
+  spSet(tipTB, "    游戏昵称可改 · Steam 名与 ID 实时对照"); spApplyFont(tipTB, 18);
+
+  // 表头（深暖金底色 Border + 3 固定列）
+  var hBorder = spNewRaw(spClsBorder, sp); owned.push(hBorder);
+  spSetCol(hBorder, 0.20, 0.15, 0.07, 0.92);
+  var hbSlot = spAddToVB(vb, hBorder);
+  try { if (hbSlot) CallFunction(hbSlot, "SetPadding", { Left: 0, Top: 0, Right: 0, Bottom: 8 }); } catch (e) {}
+  var hHB = spNewRaw(spClsHB, sp); owned.push(hHB);
+  try { CallFunction(hBorder, "AddChildToHorizontalBox", hHB); } catch (e) {}
+  try {
+    var hcc = CallFunction(hBorder, "GetChildrenCount");
+    if (!hcc || hcc === 0) CallFunction(hBorder, "AddChild", hHB);
+  } catch (e) {}
+  var hCells = spMakeFixedCells(hHB, sp, 23, owned, true);
+
+  // 预建 12 行（Border 包 HorizontalBox，方便整行底色高亮）
+  var rows = [];
+  for (var r = 0; r < 12; r++) {
+    var rBorder = spNewRaw(spClsBorder, sp);
+    if (!rBorder) continue;
+    owned.push(rBorder);
+    spSetCol(rBorder, 0, 0, 0, 0);
+    var rs = spAddToVB(vb, rBorder);
+    try { if (rs) CallFunction(rs, "SetPadding", { Left: 0, Top: SP_ROW_H_PAD, Right: 0, Bottom: SP_ROW_H_PAD }); } catch (e) {}
+    var rHB = spNewRaw(spClsHB, sp); owned.push(rHB);
+    try { CallFunction(rBorder, "AddChildToHorizontalBox", rHB); } catch (e) {}
+    try {
+      var rcc = CallFunction(rBorder, "GetChildrenCount");
+      if (!rcc || rcc === 0) CallFunction(rBorder, "AddChild", rHB);
+    } catch (e) {}
+    var cells = spMakeFixedCells(rHB, sp, 24, owned, false);
+    try { CallFunction(rBorder, "SetVisibility", 1); } catch (e) {}
+    rows.push({ border: rBorder, hb: rHB, cells: cells, hidden: true, lastLocal: null, last: ["", "", ""] });
+  }
+
+  var emptyTB = spNewRaw(spClsTB, sp); owned.push(emptyTB);
+  spAddToVB(vb, emptyTB);
+  spSet(emptyTB, "正在读取房间玩家…"); spApplyFont(emptyTB, 22);
+  try { CallFunction(emptyTB, "SetVisibility", 1); } catch (e) {}
+
+  try { CallFunction(vb, "SetVisibility", 0); } catch (e) {}
+  var ui = { page: sp, pageAddr: spAddr(sp), root: root, rootVB: vb, headerCells: hCells, rows: rows, empty: emptyTB, lastRefresh: 0, owned: owned };
+  spUiByAddr[spAddr(sp)] = ui;
+  spLog("v1.1.0 grid prebuilt on SteamPage addr=" + spAddr(sp));
+  return ui;
+}
+
+function spReleaseUiCache() {
+  for (var k in spUiByAddr) {
+    if (spUiByAddr.hasOwnProperty(k)) {
+      var ui = spUiByAddr[k];
+      if (!ui || !spValid(ui.page) || !spValid(ui.rootVB)) {
+        if (ui && ui.owned) {
+          for (var i = 0; i < ui.owned.length; i++) {
+            try { if (ui.owned[i] && ui.owned[i].RemoveFromRoot) ui.owned[i].RemoveFromRoot(); } catch (e) {}
+          }
+        }
+        delete spUiByAddr[k];
+      }
+    }
+  }
+}
+
+// 刷新指定已建表页的数据（500ms 节流，force=true 立即刷；只 SetText 变化的格子）
+function spRefreshPage(ui, force) {
+  if (!ui || !spValid(ui.page) || !spValid(ui.rootVB)) return;
+  var now = Date.now();
+  if (!force && now - ui.lastRefresh < 500) return;
+  ui.lastRefresh = now;
+
+  spInitLocalInfo();
+  var players = [];
+  var gs = spGetCurrentGameState();
+  if (spValid(gs)) {
+    try { var arr = GetProperty(gs, "PlayerArray"); if (arr && arr.length !== undefined) players = arr; } catch (e) {}
+  }
+  var list = [];
+  for (var j = 0; j < players.length; j++) {
+    var ps = players[j];
+    if (!spValid(ps)) continue;
+    var name = "";
+    try { var nv = CallFunction(ps, "GetPlayerName"); name = (typeof nv === "string" && nv !== "None") ? nv : ""; } catch (e) { name = ""; }
+    var sid = spSteamIdOf(ps);
+    var sidStr = sid ? sid.toString() : "";
+    var local = (sidStr !== "" && sidStr === spLocalSteamId);
+    list.push({ name: name, local: local, sid: sidStr });
+  }
+  list.sort(function (a, b) { return (a.local ? 0 : 1) - (b.local ? 0 : 1); });
+  for (var k = 0; k < list.length; k++) { if (list[k].sid) spRequestName(list[k].sid); }
+
+  var showEmpty = (list.length === 0);
+  try { CallFunction(ui.empty, "SetVisibility", showEmpty ? 0 : 1); } catch (e) {}
+
+  for (var r = 0; r < ui.rows.length; r++) {
+    var row = ui.rows[r];
+    if (!row || !spValid(row.border)) continue;
+    var p = list[r];
+    if (!p) {
+      if (!row.hidden) { try { CallFunction(row.border, "SetVisibility", 1); } catch (e) {} row.hidden = true; }
+      continue;
+    }
+    if (row.hidden) { try { CallFunction(row.border, "SetVisibility", 0); } catch (e) {} row.hidden = false; }
+
+    // 本地行暖金高亮底色 / 普通行极淡斑马纹
+    if (row.lastLocal !== p.local) {
+      if (p.local) spSetCol(row.border, 0.85, 0.55, 0.14, 0.28);
+      else if (r % 2 === 1) spSetCol(row.border, 1, 1, 1, 0.04);
+      else spSetCol(row.border, 0, 0, 0, 0);
+      row.lastLocal = p.local;
+    }
+
+    var dispName = p.name;
+    if (!dispName) dispName = p.local ? (spLocalSteamName || "我") : "…";
+    var n1 = dispName + (p.local ? "（你）" : "");
+    var n2 = (p.sid || p.local) ? spDisplaySteamName(p) : "—";
+    var n3 = p.sid || (p.local && spLocalSteamId ? spLocalSteamId : "—");
+    if (row.last[0] !== n1 && row.cells[0]) { spSet(row.cells[0], n1); row.last[0] = n1; }
+    if (row.last[1] !== n2 && row.cells[1]) { spSet(row.cells[1], n2); row.last[1] = n2; }
+    if (row.last[2] !== n3 && row.cells[2]) { spSet(row.cells[2], n3); row.last[2] = n3; }
+  }
+}
+
+// ---------- game state & current page (native UMG only, never blueprint GetDisplayedPage) ----------
+var spGps = null, spModActor = null, spLastFindModActorAt = 0;
 function spGetCurrentGameState() {
   try {
     if (!spValid(spGps)) spGps = StaticFindObject("/Script/Engine.Default__GameplayStatics");
@@ -405,56 +549,6 @@ function spGetCurrentGameState() {
   } catch (e) {}
   return null;
 }
-
-function spRefreshUI(force) {
-  if (!spBuilt || !spUI || !spValid(spPage)) return;
-  var now = Date.now();
-  if (!force && now - spUI.last < 1000) return;
-  spUI.last = now;
-
-  spInitLocalInfo();
-  var players = [];
-  var gs = spGetCurrentGameState();
-  if (spValid(gs)) {
-    try { var arr = GetProperty(gs, "PlayerArray"); if (arr && arr.length !== undefined) players = arr; } catch (e) {}
-  }
-  var list = [];
-  for (var j = 0; j < players.length; j++) {
-    var ps = players[j];
-    if (!spValid(ps)) continue;
-    var name = "";
-    try { name = String(CallFunction(ps, "GetPlayerName")); } catch (e) { name = ""; }
-    var sid = spSteamIdOf(ps);
-    var sidStr = sid ? sid.toString() : "";
-    var local = (sidStr !== "" && sidStr === spLocalSteamId);
-    list.push({ name: name, local: local, sid: sidStr });
-  }
-  list.sort(function (a, b) { return (a.local ? 0 : 1) - (b.local ? 0 : 1); });
-
-  for (var k = 0; k < list.length; k++) { if (list[k].sid) spRequestName(list[k].sid); }
-
-  try { if (spValid(spUI.empty)) CallFunction(spUI.empty, "SetVisibility", list.length ? 1 : 0); } catch (e) {}
-  for (var r = 0; r < spUI.rows.length; r++) {
-    var row = spUI.rows[r];
-    if (!spValid(row.hb)) continue;
-    var p = list[r];
-    if (!p) {
-      if (!row.hidden) { try { CallFunction(row.hb, "SetVisibility", 1); } catch (e) {} row.hidden = true; }
-      continue;
-    }
-    if (row.hidden) { try { CallFunction(row.hb, "SetVisibility", 0); } catch (e) {} row.hidden = false; }
-    var n1 = p.name + (p.local ? "（你）" : "");
-    var n2 = (p.sid || spLocalSteamId) ? spDisplaySteamName(p) : "—";
-    var n3 = p.sid || "—";
-    if (row.last[0] !== n1) { spSet(row.cells[0], n1); row.last[0] = n1; }
-    if (row.last[1] !== n2) { spSet(row.cells[1], n2); row.last[1] = n2; }
-    if (row.last[2] !== n3) { spSet(row.cells[2], n3); row.last[2] = n3; }
-  }
-}
-
-// ---------- current displayed SteamPage from spMw ----------
-// NEVER call blueprint GetDisplayedPage() (crashes inside ProcessEvent on cross-map stale internals -> Timer circuit breaker).
-// Only use native UMG PageContainer GetChildrenCount / GetChildAt(0).
 function spGetCurrentPageFromMw(mw) {
   if (!spMwIsActive(mw, false)) return null;
   try {
@@ -470,13 +564,8 @@ function spGetCurrentPageFromMw(mw) {
   return null;
 }
 
-// ---------- world actor self-heal (spawn only, no manual RegisterMod) ----------
-var spModActor = null, spModHubActor = null;
-var spLastFindModActorAt = 0, spSpawnFailCount = 0, spSpawnDisabled = false;
-function spDoSpawn(ctxActor) { spSpawnDisabled = true; spLog("spawn disabled in v8-safe build (never spawns actors)"); }
-
-// ---------- round-robin maintenance jobs (each <= 1 expensive find) ----------
-var spLastBuildTryAt = 0;
+// ---------- v1.0.2 active window job (anti-SEH cap + 15s cooldown kept intact) ----------
+var spModHubActor = null;
 function spJobActiveMw(now) {
   if (now < spMwCooldownUntil) return;
   if (spMwIsActive(spMw, false)) {
@@ -489,71 +578,52 @@ function spJobActiveMw(now) {
   if (spValid(found)) {
     var changed = spAddr(found) !== spAddr(spMw);
     spMw = found;
-    // grab ModBP (the real Mod_ModHub_C instance) for WorldContext
     try { var mb = GetProperty(spMw, "ModBP"); if (spValid(mb)) spModHubActor = mb; } catch (e) {}
     if (changed) spLog("active ModHub widget acquired addr=" + spAddr(spMw));
   }
 }
-function spJobPage(now) {
-  if (!spMwIsActive(spMw, false)) { spBuilt = false; return; }
-  var cur = spGetCurrentPageFromMw(spMw);
-  if (!spValid(cur)) return; // our page is not currently displayed -> do nothing (never touch other pages)
-  var addr = spAddr(cur);
-  spPage = cur;
-  if (!spBuilt || addr !== spPageAddr || !spUI || !spValid(spUI.vb)) {
-    if (now - spLastBuildTryAt < 2000) return; // throttle failed rebuilds to avoid piling widgets
-    spLastBuildTryAt = now;
-    spBuilt = false; spUI = null;
-    spEnsureFont(spMw);
-    if (spBuild(spPage, spMw)) {
-      spPageAddr = addr;
-      spBuilt = true;
-      spLog("page UI built (v1.0.2) on active page at " + addr);
-      spRefreshUI(true);
-    } else {
-      spLog("page UI build failed (v8.1) at " + addr);
-    }
-  } else {
-    spRefreshUI(false);
-  }
-}
 function spJobModActor(now) {
   if (spValid(spModActor)) return;
-  spModActor = null;
   if (now - spLastFindModActorAt < 4000) return;
   spLastFindModActorAt = now;
-  var found = null;
-  try { found = FindFirstOf("SteamPeekNameList_C"); } catch (e) {}
-  if (spValid(found)) spModActor = found;
-  // v8-safe: NEVER spawns actors; native InitCave asset handles task spawning officially.
+  try { var f = FindFirstOf("SteamPeekNameList_C"); if (spValid(f)) spModActor = f; } catch (e) {}
 }
 
-// ---------- main tick ----------
-var spBeat = 0, spTickLoggedErr = 0;
+// ---------- main tick (150ms fast response, no 2s build throttle) ----------
+var spBeat = 0, spTickLoggedErr = 0, spLastCurPageAddr = null, spLastTitleFixAt = 0;
 function spTickInner() {
   var now = Date.now();
   spBeat++;
 
-  // light work on cached active objects (0ms, zero FindFirstOf/FindAllOf here)
+  if (!spMwIsActive(spMw, false)) { spJobActiveMw(now); }
+
   if (spMwIsActive(spMw, false)) {
-    spFixTitles(spMw);
-    spJobPage(now); // page build/refresh uses pure 0ms UMG calls, self-throttled
+    if (now - spLastTitleFixAt > 1200) { spLastTitleFixAt = now; spFixTitles(spMw); }
+    var cur = spGetCurrentPageFromMw(spMw);
+    if (spValid(cur)) {
+      var ui = spIsBuiltOn(cur);
+      if (!ui) ui = spBuildOnPage(cur, spMw);
+      var a = spAddr(cur);
+      if (ui && a !== spLastCurPageAddr) {
+        spLastCurPageAddr = a;
+        spRefreshPage(ui, true);
+      } else if (ui) {
+        spRefreshPage(ui, false);
+      }
+    } else {
+      spLastCurPageAddr = null;
+    }
   }
 
-  // slow jobs: each slot does at most ONE FindFirstOf/FindAllOf (and only when cache invalid)
-  var slot = spBeat % 3;
-  if (slot === 1) spJobActiveMw(now);
-  else if (slot === 2) spJobModActor(now);
-  // slot === 0: no slow job this tick (pure breather)
-
-  if (spBeat % 5 === 0) { spInitLocalInfo(); spSaveNameCache(); }
+  if (spBeat % 10 === 0) { spJobModActor(now); spReleaseUiCache(); }
+  if (spBeat % 8 === 0) { spInitLocalInfo(); spSaveNameCache(); }
 }
 
 spInitLocalInfo();
 spLoadNameCache();
 spLog("local steam id=" + spLocalSteamId + " name=" + spLocalSteamName);
 setInterval(function () {
-  try { spBudget(300, spTickInner); }
+  try { spBudget(200, spTickInner); }
   catch (e) { spTickLoggedErr++; if (spTickLoggedErr <= 5) spLog("tick interrupted/err #" + spTickLoggedErr + ": " + String(e)); }
-}, 300);
-spLog("v1.0.2 scheduled (mw cap2/cooldown15s, pure-prop prefilter)");
+}, 400);
+spLog("v1.1.0 scheduled (clean no-prebuild-scan, 400ms tick, low ProcessEvent)");
