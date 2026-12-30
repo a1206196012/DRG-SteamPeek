@@ -1,4 +1,7 @@
-// SteamPeek / 照妖镜 v1.1.3 — 在已实测稳定的 v1.1.2-r2 基础上增量更新
+// SteamPeek / 照妖镜 v1.1.4 — 独立中文字体版（不依赖 ModHub CN 汉化包，同时兼容 ModHub CN）
+// v1.1.4 改动：所有自建 TextBlock 与左侧菜单按钮字体显式指定为游戏主包自带的 Carbon 复合字体（/Game/Art/Fonts/Carbon.Carbon，1. Regular），
+//   不再抄菜单按钮 Inter 字体（实机验证无 B2 时 Inter 中文全空白、Carbon 1. Regular 中英文数字全显；SetFont 下 FontObject=null / FontFace 均不渲染）。
+//   菜单按钮先设字体再设中文名、保留原字号、幂等不重复 SetFont；Carbon 暂不可用时延迟重试不残留残缺菜单名。
 // 新增与改进：
 //  1) 名字/SteamID 超长自动缩放字号完整显示（绝不截断、不加省略号）：SP_COL_W=[380,420,280]，基准 24 号、下限 11 号，中英按不同字宽权重估算。
 //  2) SteamID 列改为淡蓝色透明底按钮，点击调官方 UFSDSteamUtils.OpenURLInSteamBrowser 在 Steam 覆盖层内置浏览器新标签页打开个人资料。
@@ -20,7 +23,7 @@
     try { return typeof globalThis === "undefined" || globalThis[GEN_KEY] === myGen; } catch (e) { return true; }
   }
 
-  print("[SteamPeek] script v1.1.3 (auto-fit text scale, SteamID overlay-browser link, zero-SEH guard) loaded");
+  print("[SteamPeek] script v1.1.4 (standalone Carbon CJK font, no ModHub CN required, compatible with ModHub CN) loaded");
 
   function spLog(s) { try { print("[SteamPeek] " + s); } catch (e) {} }
   function spValid(o) {
@@ -396,7 +399,8 @@
             if (!spValid(it)) continue;
             var cn = spGet(it, "CurrentName");
             cn = (cn === null || cn === undefined) ? "" : String(cn);
-            if (cn && (cn.indexOf("Steam Info") >= 0 || cn.indexOf("照妖镜") >= 0 || cn.indexOf("玩家 Steam") >= 0)) {
+            var cnLow = cn.toLowerCase();
+            if (cn && (cn.indexOf("Steam Info") >= 0 || cn.indexOf("照妖镜") >= 0 || cn.indexOf("玩家 Steam") >= 0 || cn.indexOf("Steam 信息") >= 0 || cnLow.indexOf("steaminfo") >= 0)) {
               var bt = spGet(it, "ButtonText");
               if (spValid(bt)) { spMenuBt = bt; spMenuBtMwAddr = mwA; }
               break;
@@ -405,10 +409,14 @@
         }
       } catch (e) {}
     }
-    if (spValid(spMenuBt)) spSet(spMenuBt, "1 照妖镜");
+    if (spValid(spMenuBt)) {
+      if (!spGetCarbonObj(now)) { spLastTitleSetAt = 0; return; } // 字体未就绪先保留原名，下拍重试，绝不只剩 "1"
+      spApplyMenuFont(spMenuBt); // 先设中文字体（保留原字号、幂等），再写中文名
+      spSet(spMenuBt, "1 照妖镜");
+    }
   }
 
-  // ---------- v1.1.3 auto-fit text scale (NO truncation, NO ellipsis, full text preserved) ----------
+  // ---------- v1.1.4 auto-fit text scale (NO truncation, NO ellipsis, full text preserved) ----------
   var SP_COL_W = [380, 420, 280]; // 三列宽度（前两列加宽利用右侧空白）
   var SP_FONT_BASE = 24;          // 正常基准字号
   var SP_FONT_MIN = 10;           // 最小保底字号（极限长度也能装下，绝不抬字号超宽）
@@ -437,16 +445,49 @@
     return sz;
   }
 
-  // ---------- UI construction (direct fast calls, no attach readback) ----------
-  var spFont = null;
-  function spEnsureFont(mw) {
-    if (spFont) return spFont;
+  // ---------- v1.1.4 standalone CJK font: game-builtin Carbon composite font (no ModHub CN required) ----------
+  var SP_CARBON_PATH = "/Game/Art/Fonts/Carbon.Carbon";
+  var SP_CJK_TYPEFACE = "1. Regular";
+  var spCarbonObj = null, spFontObjNextTry = 0, spFontBaseTemplate = null;
+
+  function spGetCarbonObj(now) {
+    if (spValid(spCarbonObj)) return spCarbonObj;
+    var t = now || Date.now();
+    if (t < spFontObjNextTry) return null;
+    spFontObjNextTry = t + 1000; // 未找到时 1s 节流重试（StaticFindObject 很轻量）
     try {
-      var ml = spGet(mw, "MenuItemList");
-      var items = ml ? spGet(ml, "MenuItems") : null;
-      if (items && items.length) spFont = spGet(spGet(items[0], "ButtonText"), "Font");
+      var o = StaticFindObject(SP_CARBON_PATH);
+      if (spValid(o)) spCarbonObj = o;
     } catch (e) {}
-    return spFont;
+    return spCarbonObj;
+  }
+
+  function spFontTemplate(tb) {
+    if (spFontBaseTemplate) return spFontBaseTemplate;
+    var base = tb ? spGet(tb, "Font") : null;
+    if (!base || typeof base !== "object") {
+      base = {
+        FontMaterial: null,
+        OutlineSettings: { OutlineSize: 0, bSeparateFillAlpha: false, bApplyOutlineToDropShadows: false, OutlineMaterial: null, OutlineColor: { R: 0, G: 0, B: 0, A: 1 } },
+        LetterSpacing: 0
+      };
+    }
+    spFontBaseTemplate = base;
+    return base;
+  }
+
+  function spBuildFont(base, size, co) {
+    var f = {};
+    for (var k in base) f[k] = base[k];
+    f.FontObject = co;
+    f.TypefaceFontName = SP_CJK_TYPEFACE;
+    f.Size = size;
+    if (f.LetterSpacing === undefined) f.LetterSpacing = 0;
+    if (f.FontMaterial === undefined) f.FontMaterial = null;
+    if (!f.OutlineSettings) {
+      f.OutlineSettings = { OutlineSize: 0, bSeparateFillAlpha: false, bApplyOutlineToDropShadows: false, OutlineMaterial: null, OutlineColor: { R: 0, G: 0, B: 0, A: 1 } };
+    }
+    return f;
   }
   function spNewRaw(cls, outer) {
     if (!spValid(cls)) return null;
@@ -457,14 +498,32 @@
     try { CallFunction(o, "RemoveFromParent"); } catch (e) {}
     try { if (o.RemoveFromRoot) o.RemoveFromRoot(); } catch (e) {}
   }
+  // 返回 true 表示已成功设置 Carbon 字体；false 表示 Carbon 未就绪/设置失败（调用方不更新缓存，下拍重试）
   function spApplyFont(tb, size) {
-    if (!spFont || !spValid(tb)) return;
+    if (!spValid(tb)) return false;
+    var co = spGetCarbonObj();
+    if (!co) return false;
     try {
-      var f = {};
-      for (var k in spFont) f[k] = spFont[k];
-      f.Size = size;
-      CallFunction(tb, "SetFont", f);
+      CallFunction(tb, "SetFont", spBuildFont(spFontTemplate(tb), size, co));
+      return true;
     } catch (e) {}
+    return false;
+  }
+
+  // 左侧菜单按钮专用：保留菜单自身字号（如 14），仅在字体不是 Carbon 时才 SetFont（兼容 ModHub CN，幂等零开销）
+  function spApplyMenuFont(tb) {
+    if (!spValid(tb)) return false;
+    var co = spGetCarbonObj();
+    if (!co) return false;
+    try {
+      var cur = spGet(tb, "Font");
+      if (cur && cur.FontObject && spSame(cur.FontObject, co) && cur.TypefaceFontName === SP_CJK_TYPEFACE) return true;
+      var sz = (cur && typeof cur.Size === "number" && cur.Size > 0) ? cur.Size : 14;
+      var base = cur || spFontTemplate(tb);
+      CallFunction(tb, "SetFont", spBuildFont(base, sz, co));
+      return true;
+    } catch (e) {}
+    return false;
   }
   function spSetCol(border, r, g, b, a) {
     if (!spValid(border)) return;
@@ -563,7 +622,6 @@
   var spUiByAddr = {};
   function spBuildFullTable(sp, root, mw) {
     if (!spEnsureWidgetClasses()) return null;
-    spEnsureFont(mw);
     var wt = GetProperty(sp, "WidgetTree");
     root = wt ? GetProperty(wt, "RootWidget") : root;
     if (!spValid(root)) return null;
@@ -594,10 +652,10 @@
       try { if (ts) CallFunction(ts, "SetPadding", { Left: 0, Top: 0, Right: 0, Bottom: 10 }); } catch (e) {}
       var titleTB = spNewRaw(spClsTB, sp); owned.push(titleTB);
       try { CallFunction(titleHB, "AddChildToHorizontalBox", titleTB); } catch (e) {}
-      spSet(titleTB, "照妖镜"); spApplyFont(titleTB, 34);
+      spApplyFont(titleTB, 34); spSet(titleTB, "照妖镜");
       var tipTB = spNewRaw(spClsTB, sp); owned.push(tipTB);
       try { CallFunction(titleHB, "AddChildToHorizontalBox", tipTB); } catch (e) {}
-      spSet(tipTB, "    游戏昵称可改 · Steam 名与 ID 实时对照（点击 SteamID 打开资料页）"); spApplyFont(tipTB, 18);
+      spApplyFont(tipTB, 18); spSet(tipTB, "    游戏昵称可改 · Steam 名与 ID 实时对照（点击 SteamID 打开资料页）");
 
       var hBorder = spNewRaw(spClsBorder, sp); owned.push(hBorder);
       spSetCol(hBorder, 0.20, 0.15, 0.07, 0.92);
@@ -624,14 +682,17 @@
 
       var emptyTB = spNewRaw(spClsTB, sp); owned.push(emptyTB);
       spAddToVB(vb, emptyTB);
-      spSet(emptyTB, "正在读取房间玩家…"); spApplyFont(emptyTB, 22);
+      spApplyFont(emptyTB, 22); spSet(emptyTB, "正在读取房间玩家…");
       try { CallFunction(emptyTB, "SetVisibility", 1); } catch (e) {}
 
       try { CallFunction(vb, "SetVisibility", 0); } catch (e) {}
       ui.rows = rows;
       ui.empty = emptyTB;
+      ui.staticFonts = [{ tb: titleTB, sz: 34 }, { tb: tipTB, sz: 18 }, { tb: hPack.cells[0], sz: 23 }, { tb: hPack.cells[1], sz: 23 }, { tb: hPack.cells[2], sz: 23 }, { tb: emptyTB, sz: 22 }];
+      ui.staticFontOk = true;
+      for (var sfi = 0; sfi < ui.staticFonts.length; sfi++) { if (!spApplyFont(ui.staticFonts[sfi].tb, ui.staticFonts[sfi].sz)) ui.staticFontOk = false; }
       spUiByAddr[ui.pageAddr] = ui;
-      spLog("v1.1.3 grid prebuilt on SteamPage addr=" + ui.pageAddr + " buttons=" + cbIds.length);
+      spLog("v1.1.4 grid prebuilt on SteamPage addr=" + ui.pageAddr + " buttons=" + cbIds.length);
       return ui;
     } catch (e) {
       for (var c = 0; c < cbIds.length; c++) { try { UnbindDelegateCallback(cbIds[c]); } catch (e2) {} }
@@ -734,6 +795,25 @@
     var now = Date.now();
     if (!force && now - ui.lastRefresh < 500) return;
     ui.lastRefresh = now;
+    if (!ui.staticFontOk && ui.staticFonts) {
+      var allFontOk = true;
+      for (var sfi = 0; sfi < ui.staticFonts.length; sfi++) { if (!spApplyFont(ui.staticFonts[sfi].tb, ui.staticFonts[sfi].sz)) allFontOk = false; }
+      ui.staticFontOk = allFontOk;
+    }
+    if (!ui.rowsFontOk) {
+      var allRowsFontOk = true;
+      for (var rf = 0; rf < ui.rows.length; rf++) {
+        var rrow = ui.rows[rf];
+        if (!rrow || !rrow.cells) continue;
+        for (var rfc = 0; rfc < 3; rfc++) {
+          if (rrow.lastSize[rfc] === 0) {
+            if (spApplyFont(rrow.cells[rfc], SP_FONT_BASE)) rrow.lastSize[rfc] = SP_FONT_BASE;
+            else allRowsFontOk = false;
+          }
+        }
+      }
+      ui.rowsFontOk = allRowsFontOk;
+    }
 
     var players = spGetCurrentPlayers(ui.mw || spMw, now);
     var list = [];
@@ -783,7 +863,7 @@
         if (row.last[ci] !== sText) { spSet(row.cells[ci], sText); row.last[ci] = sText; }
         // auto-fit font size to keep FULL text inside its own column (only call SetFont when size tier changes)
         var wantSize = spFitFontSize(sText, ci);
-        if (row.lastSize[ci] !== wantSize) { spApplyFont(row.cells[ci], wantSize); row.lastSize[ci] = wantSize; }
+        if (row.lastSize[ci] !== wantSize) { if (spApplyFont(row.cells[ci], wantSize)) row.lastSize[ci] = wantSize; }
       }
     }
   }
@@ -840,5 +920,5 @@
       }
     }
   }, 400);
-  spLog("v1.1.3 scheduled (auto-fit font, clickable blue SteamID -> OpenURLInSteamBrowser, safeObj guard)");
+  spLog("v1.1.4 scheduled (standalone Carbon CJK font, no ModHub CN needed, auto-fit, clickable SteamID, safeObj guard)");
 })();

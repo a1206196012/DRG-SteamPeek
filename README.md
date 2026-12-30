@@ -7,8 +7,9 @@
 
 ## ✨ 功能特点
 
-- **纯净三列界面 + 长名自动缩放（v1.1.3）**：按 `H` 直接进入纯净三列对照表，不闪旧模板界面；**名字/昵称超长自动缩小字号完整显示**，不截断、不挤占相邻列、不挡 SteamID；本地玩家暖金高亮置顶。
-- **一键跳转个人资料（v1.1.3 新功能）**：`SteamID` 列为淡蓝色链接，左键点击即可在 **Steam 游戏内覆盖层（Shift+Tab）内置浏览器**新开标签页打开该玩家的 Steam 个人资料页（需 Steam 游戏内叠加界面开启，默认开启）。
+- **独立中文字体，无需汉化包（v1.1.4 新特性）**：自带游戏内置中文字体显示支持，**不安装任何 ModHub 汉化包也能完整显示中文界面与中文玩家昵称**；若你已安装 `ModHub CN` / `ModHub_CN_Core_B2` 汉化包，也完全兼容，无需卸载。
+- **纯净三列界面 + 长名自动缩放**：按 `H` 直接进入纯净三列对照表；**名字/昵称超长自动缩小字号完整显示**，不截断、不挤占相邻列、不挡 SteamID；本地玩家暖金高亮置顶。
+- **一键跳转个人资料**：`SteamID` 列为淡蓝色链接，左键点击即可在 **Steam 游戏内覆盖层（Shift+Tab）内置浏览器**新开标签页打开该玩家的 Steam 个人资料页（需 Steam 游戏内叠加界面开启，默认开启）。
 - **三列对照**：房间内昵称（实时读游戏）/ Steam 名（本地 Steam API + Steam 个人资料页兜底）/ SteamID（17 位完整数字），本地玩家自动标注 `（你）`。
 - **全场景可用**：个人空间站、野房空间站、任务洞穴内（含打完任务跨图回野房空间站）按 `H` 打开 ModHub 都能正常跟踪（左列表 `1 照妖镜`）。
 - **多人房间适配**：表格最多支持同时显示 12 名玩家。
@@ -17,7 +18,7 @@
 
 ## 📸 效果预览
 
-**① 新版 v1.1.3 界面（长名自适应 + 点击蓝色 SteamID 查资料）**：点击淡蓝色 SteamID 即可在游戏内 Steam 内置浏览器打开个人资料标签页，无需切出桌面。
+**① 界面效果（长名自适应 + 点击蓝色 SteamID 查资料）**：点击淡蓝色 SteamID 即可在游戏内 Steam 内置浏览器打开个人资料标签页，无需切出桌面。
 
 ![照妖镜 v1.1.3 新版效果](screenshots/effect_v113.png)
 
@@ -37,26 +38,30 @@
    - 本 MOD 的界面逻辑使用 JavaScript 运行，由 **UE4SSL.JavaScript** 提供环境（不是普通的 UE4SS Lua）。
    - 最省事的办法：打开 **MintCat → 设置 / 框架（Framework）**，启用 **UE4SS（Lite）** 与 **JavaScript 运行时**（MintCat 会自动帮你装好所需文件）。
    - 检查方法：看你的游戏目录 `FSD\Binaries\Win64\ue4ss\mods\` 下有没有 `UE4SSL.JavaScript` 文件夹，有即代表环境已就绪。
+4. **无需安装 ModHub 汉化包**：本 MOD 已内置中文字体支持，装不装 `ModHub_CN_Core_B2.pak` 都能正常显示中文（装了也兼容）。
 
 ## 📦 下载地址（GitHub Releases）
 
-- **GitHub Releases（最新版 v1.1.3，始终指向最新发布）**：https://github.com/a1206196012/DRG-SteamPeek/releases/latest
+- **GitHub Releases（最新版 v1.1.4，始终指向最新发布）**：https://github.com/a1206196012/DRG-SteamPeek/releases/latest
 
 ## 📥 安装方法
 
 ### 方法一：MintCat 一键导入压缩包（推荐）
 
-1. 到本仓库右侧 **Releases** 下载最新版 `DRG-SteamPeek_v1.1.3.zip`（**下载后不要解压**）。
+1. 到本仓库右侧 **Releases** 下载最新版 `DRG-SteamPeek_v1.1.4.zip`（**下载后不要解压**）。
 2. 关闭游戏，打开 **MintCat**，在「框架 / Framework」设置中确认已启用 **UE4SS** 和 **JavaScript 运行时**。
-3. 在 MintCat 的 MOD 列表点 **添加 MOD → 本地 / Local**，直接把 `DRG-SteamPeek_v1.1.3.zip` 选中导入（MintCat 会自动处理里面的 `pak/` 和 `js/`）。
+3. 在 MintCat 的 MOD 列表点 **添加 MOD → 本地 / Local**，直接把 `DRG-SteamPeek_v1.1.4.zip` 选中导入（MintCat 会自动处理里面的 `pak/` 和 `js/`）。
 4. 勾选启用它（确保它和 `Mod Hub` 处于同一个启用的配置档 / Profile 中），点击 **保存更改 / 应用更改**。
 5. 建议从 **MintCat 启动游戏**（首次开启 UE4SS 框架时尤其如此）。进入游戏按 `H` → 左侧点击 **`1 照妖镜`**。
+
+> **从旧版（v1.1.0 / v1.1.3 等）升级**：先关闭游戏，在 MintCat 中把旧版本取消勾选或移除，只启用本 `v1.1.4`，点「保存更改」后重启游戏（pak 与旧版一致，无需重打）。切勿同时启用两个版本。
+> **已知小现象**：为了防 ModHub 吞掉纯中文菜单名，菜单名带前缀 `1`；刚打开菜单时按钮可能先闪一下英文 `1 Steam Info` 再自动变为 `1 照妖镜`，属正常切换，不影响使用。
 
 ### 方法二：手动安装（备用）
 
 如果上面的导入方式在你的 MintCat 版本上表现不一致，用这个方法最稳：
 
-1. 解压 `DRG-SteamPeek_v1.1.3.zip`，里面有 `pak` 和 `js` 两个文件夹。
+1. 解压 `DRG-SteamPeek_v1.1.4.zip`，里面有 `pak` 和 `js` 两个文件夹。
 2. **安装 pak**：把 `pak/SteamPeekNameList_P.pak` 放到电脑上一个固定位置（例如 `相关\AI MOD\`），在 MintCat 里添加这个 `.pak` 本地文件、启用，点 **保存更改**。
 3. **安装 JS**：打开游戏目录下的 `FSD\Binaries\Win64\ue4ss\mods\`，在里面新建一个文件夹名为 `SteamPeek`，把 zip 里解压出的 **`js` 文件夹整个放进 `SteamPeek` 里**。最终路径必须正好是：
    `...\FSD\Binaries\Win64\ue4ss\mods\SteamPeek\js\main.js`
@@ -76,7 +81,7 @@ A：ModHub 的菜单排序会丢掉首字符编码大于 256 的中文开头项�
 A：`…` 表示正在联网查；`—` 表示本次请求失败（比如 Steam 网页暂时抽风或限流冷却中），稍等几十秒或重新开关一次页面会自动重试。查到过一次的 Steam 名会优先继续显示缓存。
 
 **Q3：只有我自己的 Steam 名秒出，别人要等一下？**
-A：正常。本机 Steam 名直接读你电脑上的 Steam 接口所以秒出；队友的 Steam 名需要访问一次他的 Steam 个人资料主页（避开 `?xml=1` 接口的 429 限流），查到后缓存 1 小时并写入本地文件。
+A：正常。本机 Steam 名直接读你电脑上的 Steam 接口所以秒出；队友的 Steam 名需要联网访问一次他的 Steam 个人资料页查询，查到后缓存 1 小时并写入本地文件（Steam 偶发限流时可能需要多等几十秒重试）。
 - 默认缓存路径：`ue4ss\mods\SteamPeek\steam_names.json`（如果通过 MintCat 以其它文件夹名安装，会自动保存在 `ue4ss\mods\steampeek_names.json`）。
 - 这些缓存只存在你自己电脑上，不会上传到任何第三方服务器。
 
@@ -99,4 +104,4 @@ js/main.js                    # 界面文字覆盖、UMG 三列表构建、Steam
 - ModHub 框架版权归其原作者所有；MOD 管理工具感谢 **MintCat**（https://github.com/iris-cat-dev/mintcat）与 **UE4SSL / UE4SSL.JavaScript** 提供运行环境。
 - 仅在你自己的客户端显示信息，请勿将查到的玩家信息用于网络暴力、挂人引战或骚扰他人。Rock and Stone! 🍺
 
-> 当前版本：**v1.1.0**（界面整体重制：从源头去除模板默认控件，按 H 直接进入纯净三列对照表；三列固定宽度对齐、本地玩家高亮置顶、昵称未加载自动兜底；跨地图切换防报错与防定时器锁死保护）。
+> 当前版本：**v1.1.4**（独立中文字体版：不装 ModHub 汉化包也能完整显示中文，装了也兼容；保留 v1.1.3 的长名自适应缩字号、淡蓝 SteamID 一键内置浏览器查资料与跨图跟踪修复）。
