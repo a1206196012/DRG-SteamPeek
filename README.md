@@ -2,6 +2,18 @@
 
 《深岩银河》（Deep Rock Galactic）ModHub 页签小插件：**并排显示每位玩家的「房间内昵称 / Steam 名 / SteamID」**，一眼看穿改名伪装。
 
+> [!NOTE]
+
+> **版本通道说明（2026-12-31）**
+
+> - **稳定正式版（推荐大多数玩家）**：仍为 **v1.1.4**（独立中文字体版），固定下载：https://github.com/a1206196012/DRG-SteamPeek/releases/latest
+
+> - **预发布测试版（Pre-release）**：**v2.0.0-rc.5** 事件驱动性能重写候选版，下载：https://github.com/a1206196012/DRG-SteamPeek/releases/tag/v2.0.0-rc.5
+
+> - 当前仓库 `main` 分支源码对应 **v2.0.0-rc.5**；若你在多 MOD 大房间遇到明显进站卡顿或异常，请退回稳定版 **v1.1.4**（v1.1.4 不使用蓝图 UFunction Hook，无此类底层钩子开销）。
+
+
+
 > 比如你朋友开了改名 MOD，房间里叫「河南电信」，在「照妖镜」里会显示：`河南电信（你） | 人潮人海 | 76561198...`。
 > 游戏内昵称和 Steam 名不一样的玩家，在这里都会原形毕露。
 
@@ -43,6 +55,8 @@
 ## 📦 下载地址（GitHub Releases）
 
 - **GitHub Releases（最新版 v1.1.4，始终指向最新发布）**：https://github.com/a1206196012/DRG-SteamPeek/releases/latest
+
+- **预发布测试版 v2.0.0-rc.5（Pre-release，性能重写候选测试，非正式稳定版）**：https://github.com/a1206196012/DRG-SteamPeek/releases/tag/v2.0.0-rc.5
 
 ## 📥 安装方法
 
@@ -104,4 +118,4 @@ js/main.js                    # 界面文字覆盖、UMG 三列表构建、Steam
 - ModHub 框架版权归其原作者所有；MOD 管理工具感谢 **MintCat**（https://github.com/iris-cat-dev/mintcat）与 **UE4SSL / UE4SSL.JavaScript** 提供运行环境。
 - 仅在你自己的客户端显示信息，请勿将查到的玩家信息用于网络暴力、挂人引战或骚扰他人。Rock and Stone! 🍺
 
-> 当前版本：**v1.1.4**（独立中文字体版：不装 ModHub 汉化包也能完整显示中文，装了也兼容；保留 v1.1.3 的长名自适应缩字号、淡蓝 SteamID 一键内置浏览器查资料与跨图跟踪修复）。
+> 稳定正式版为 **v1.1.4**；当前 `main` 分支代码为预发布测试版 **v2.0.0-rc.5**（改进与已知风险见对应 Pre-release 说明）。
